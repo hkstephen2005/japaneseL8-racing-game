@@ -394,11 +394,48 @@ function tone(f,type,dur,vol=0.25){
     g.gain.setValueAtTime(vol,c.currentTime);g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+dur);
     o.start();o.stop(c.currentTime+dur);}catch(e){}
 }
-function sndBoost(){try{const c=ac(),o=c.createOscillator(),g=c.createGain();
-  o.connect(g);g.connect(c.destination);o.type="sawtooth";
-  o.frequency.setValueAtTime(180,c.currentTime);o.frequency.exponentialRampToValueAtTime(900,c.currentTime+.35);
-  g.gain.setValueAtTime(0.3,c.currentTime);g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+.6);
-  o.start();o.stop(c.currentTime+.6);}catch(e){}}
+function sndBoost(){
+  try{
+    const c=ac(), now=c.currentTime;
+    // ① Turbo whoosh (noise band swept 300→2500 Hz)
+    const bufLen=Math.floor(c.sampleRate*0.7);
+    const buf=c.createBuffer(1,bufLen,c.sampleRate);
+    const d=buf.getChannelData(0);
+    for(let i=0;i<bufLen;i++) d[i]=(Math.random()*2-1)*Math.pow(i/bufLen,0.25)*Math.pow(1-i/bufLen,0.6);
+    const ns=c.createBufferSource(), flt=c.createBiquadFilter(), ng=c.createGain();
+    ns.buffer=buf; ns.connect(flt); flt.connect(ng); ng.connect(c.destination);
+    flt.type='bandpass'; flt.Q.value=1.8;
+    flt.frequency.setValueAtTime(300,now);
+    flt.frequency.exponentialRampToValueAtTime(2500,now+0.4);
+    ng.gain.setValueAtTime(0.8,now); ng.gain.exponentialRampToValueAtTime(0.001,now+0.75);
+    ns.start();
+    // ② Engine rev up sawtooth
+    const o=c.createOscillator(), g=c.createGain();
+    o.connect(g); g.connect(c.destination); o.type='sawtooth';
+    o.frequency.setValueAtTime(180,now); o.frequency.exponentialRampToValueAtTime(820,now+0.28);
+    o.frequency.setValueAtTime(600,now+0.28); o.frequency.exponentialRampToValueAtTime(440,now+0.55);
+    g.gain.setValueAtTime(0.45,now); g.gain.exponentialRampToValueAtTime(0.001,now+0.6);
+    o.start(); o.stop(now+0.6);
+    // ③ High-freq crackle layer
+    const o2=c.createOscillator(), g2=c.createGain();
+    o2.connect(g2); g2.connect(c.destination); o2.type='square';
+    o2.frequency.setValueAtTime(1200,now); o2.frequency.exponentialRampToValueAtTime(300,now+0.2);
+    g2.gain.setValueAtTime(0.2,now); g2.gain.exponentialRampToValueAtTime(0.001,now+0.22);
+    o2.start(); o2.stop(now+0.25);
+  }catch(e){}
+}
+// Short rev pop played during sustained boost (every ~0.9 s)
+function sndBoostRev(){
+  try{
+    const c=ac(), now=c.currentTime;
+    const o=c.createOscillator(), g=c.createGain();
+    o.connect(g); g.connect(c.destination); o.type='sawtooth';
+    o.frequency.setValueAtTime(340,now); o.frequency.exponentialRampToValueAtTime(560,now+0.12);
+    o.frequency.exponentialRampToValueAtTime(380,now+0.25);
+    g.gain.setValueAtTime(0.22,now); g.gain.exponentialRampToValueAtTime(0.001,now+0.3);
+    o.start(); o.stop(now+0.32);
+  }catch(e){}
+}
 function sndOk(){[523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,"triangle",.22,.2),i*95))}
 function sndNo(){tone(180,"square",.45,.18);setTimeout(()=>tone(100,"square",.3,.15),100)}
 function sndEngine(){try{const c=ac(),o=c.createOscillator(),g=c.createGain();
@@ -406,6 +443,143 @@ function sndEngine(){try{const c=ac(),o=c.createOscillator(),g=c.createGain();
   o.frequency.setValueAtTime(70,c.currentTime);o.frequency.exponentialRampToValueAtTime(220,c.currentTime+1.6);
   g.gain.setValueAtTime(0.14,c.currentTime);g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+1.6);
   o.start();o.stop(c.currentTime+1.6);}catch(e){}}
+
+function sndExplosion(){
+  try{
+    const c=ac();
+    // Deep boom
+    const o=c.createOscillator(),f=c.createBiquadFilter(),g=c.createGain();
+    o.connect(f);f.connect(g);g.connect(c.destination);
+    o.type='sawtooth'; f.type='lowpass'; f.frequency.value=700;
+    o.frequency.setValueAtTime(160,c.currentTime);
+    o.frequency.exponentialRampToValueAtTime(18,c.currentTime+0.55);
+    g.gain.setValueAtTime(1.2,c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+0.7);
+    o.start();o.stop(c.currentTime+0.7);
+    // White noise burst
+    const len=Math.floor(c.sampleRate*0.45),buf=c.createBuffer(1,len,c.sampleRate);
+    const d=buf.getChannelData(0);
+    for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,1.4);
+    const ns=c.createBufferSource(),ng=c.createGain();
+    ns.buffer=buf;ns.connect(ng);ng.connect(c.destination);
+    ng.gain.value=0.7;ns.start();
+    // High crack
+    const o2=c.createOscillator(),g2=c.createGain();
+    o2.connect(g2);g2.connect(c.destination);o2.type='square';
+    o2.frequency.setValueAtTime(800,c.currentTime);
+    o2.frequency.exponentialRampToValueAtTime(100,c.currentTime+0.15);
+    g2.gain.setValueAtTime(0.5,c.currentTime);
+    g2.gain.exponentialRampToValueAtTime(0.001,c.currentTime+0.18);
+    o2.start();o2.stop(c.currentTime+0.2);
+  }catch(e){}
+}
+
+// Expanding ring + spark crash animation
+function drawCrashEffect(x, y, prog) {
+  // prog: 0→1 over 2000ms; most visual action in first 0.4
+  const p = Math.min(prog * 2.5, 1);   // fast expand in first 0.4s
+  // Rings
+  [1, 0.65, 0.38].forEach((sz, i) => {
+    const r = p * (80 + i * 25) * sz;
+    const alpha = Math.max(0, (1 - p * 1.3 - i * 0.18));
+    gx.beginPath(); gx.arc(x, y, r, 0, Math.PI*2);
+    gx.strokeStyle = `hsla(${30-i*10},95%,${65+i*10}%,${alpha})`;
+    gx.lineWidth = Math.max(0.5, 4 - p*3.5);
+    gx.stroke();
+  });
+  // Sparks (only in first half)
+  if (p < 0.9) {
+    for (let s=0;s<10;s++) {
+      const angle = (s/10)*Math.PI*2 + p*4;
+      const dist = p * 70;
+      const sx = x + Math.cos(angle)*dist, sy = y + Math.sin(angle)*dist;
+      const alpha = Math.max(0, 1 - p*1.8);
+      gx.fillStyle = `hsla(${40+s*18},95%,65%,${alpha})`;
+      gx.beginPath(); gx.arc(sx, sy, 3-p*2, 0, Math.PI*2); gx.fill();
+    }
+  }
+  // CRASH! text
+  if (prog < 0.5) {
+    const alpha = Math.min(1, (0.5-prog)*4);
+    gx.fillStyle = `rgba(255,120,0,${alpha})`;
+    gx.font = `bold ${Math.round(28+p*10)}px sans-serif`;
+    gx.textAlign = 'center';
+    gx.fillText('💥 CRASH!', x, y - 60 - p*20);
+    gx.textAlign = 'left';
+  }
+}
+
+// Render obstacle cars on the road
+function renderObstacles(W, H, roadPos, nearX, farX, HRZ, NEAR_W, FAR_W) {
+  const LOOK=260, MOD=4000;
+  const rp = roadPos % MOD;
+  const vis=[];
+  obstacles.forEach(obs=>{
+    if(obs.hit) return;
+    let dist=((obs.wz-rp)+MOD)%MOD;
+    if(dist<2||dist>LOOK) return;
+    vis.push({obs,dist});
+  });
+  vis.sort((a,b)=>b.dist-a.dist);  // far first
+
+  vis.forEach(({obs,dist})=>{
+    const t  = 1-dist/LOOK;
+    const y  = HRZ+(H-HRZ)*(t*t);
+    const rw = FAR_W+(NEAR_W-FAR_W)*t;
+    const cx = farX+(nearX-farX)*t;
+    const sx = cx+obs.x*rw*0.5;
+    const sc = t*1.35; if(sc<0.06) return;
+
+    gx.save();
+    gx.translate(sx, y);
+    gx.scale(sc, sc);
+
+    const CW=28, CH=52;
+    // Shadow
+    gx.save(); gx.globalAlpha=0.35; gx.fillStyle='#000';
+    gx.beginPath(); gx.ellipse(3,5,CW*0.46,CH*0.33,0,0,Math.PI*2); gx.fill(); gx.restore();
+    // Body
+    gx.fillStyle=obs.col;
+    gx.beginPath(); gx.roundRect(-CW/2,-CH/2,CW,CH,7); gx.fill();
+    // Roof
+    gx.fillStyle='rgba(0,0,0,0.7)';
+    gx.beginPath(); gx.roundRect(-CW*0.3,-CH*0.17,CW*0.6,CH*0.34,4); gx.fill();
+    // Rear windshield (facing player = at bottom)
+    gx.fillStyle='rgba(150,210,255,0.75)';
+    gx.beginPath(); gx.roundRect(-CW*0.26,CH*0.22,CW*0.52,CH*0.2,3); gx.fill();
+    // Front windshield (facing away = at top)
+    gx.fillStyle='rgba(150,210,255,0.5)';
+    gx.beginPath(); gx.roundRect(-CW*0.26,-CH*0.43,CW*0.52,CH*0.18,3); gx.fill();
+    // Wheels
+    gx.fillStyle='#0d0d0d';
+    const wx2=CW*0.5+3,wy2=CH*0.31;
+    [[-wx2,-wy2],[-wx2,wy2],[wx2,-wy2],[wx2,wy2]].forEach(([dx,dy])=>{
+      gx.save(); gx.translate(dx,dy);
+      gx.beginPath(); gx.roundRect(-4,-7,8,14,2); gx.fill(); gx.restore();
+    });
+    // Tail lights at bottom (facing player)
+    gx.fillStyle='#ff2200';
+    gx.beginPath(); gx.roundRect(-CW*0.36,CH/2-3,CW*0.3,5,2); gx.fill();
+    gx.beginPath(); gx.roundRect(CW*0.06,CH/2-3,CW*0.3,5,2); gx.fill();
+    // Headlights at top
+    gx.fillStyle='#ffffbb';
+    gx.beginPath(); gx.roundRect(-CW*0.36,-CH/2-2,CW*0.3,5,2); gx.fill();
+    gx.beginPath(); gx.roundRect(CW*0.06,-CH/2-2,CW*0.3,5,2); gx.fill();
+
+    gx.restore();
+  });
+}
+
+function triggerCrash(){
+  if(S.crashed) return;
+  S.crashed=true; S.crashTimer=2000;
+  S.speed=0; S.steerVel=0;
+  sndExplosion();
+  const ov=document.getElementById('wrongOv');
+  ov.style.background='rgba(255,80,0,0.4)';
+  ov.classList.remove('flash'); void ov.offsetWidth; ov.classList.add('flash');
+  setTimeout(()=>{ ov.style.background='rgba(255,0,80,0.14)'; },350);
+}
 
 // ══ STARFIELD ═══════════════════════════════════════════════
 (function(){
@@ -420,8 +594,11 @@ function sndEngine(){try{const c=ac(),o=c.createOscillator(),g=c.createGain();
 })();
 
 // ══ ROAD SEGMENT GENERATION (2:1 straight:curve) ═════════════
-let roadSegs = [];   // pre-generated curve values per unit
-let scenery  = [];   // roadside objects [{wz, side, type, col, w, h}]
+let roadSegs  = [];
+let scenery   = [];
+let obstacles = [];  // on-road cars [{wz, x, col, hit, respawnIn}]
+
+const OBS_COLORS = ['#cccccc','#cc2200','#1155dd','#eeeeee','#ddcc00','#ff8800','#22aa55','#9933cc'];
 
 function generateRoad(diff, sceneType) {
   roadSegs = [];
@@ -510,6 +687,15 @@ function generateRoad(diff, sceneType) {
     }
 
     if (obj) scenery.push(obj);
+  }
+
+  // ── Obstacle cars on road ────────────────────────────────
+  obstacles = [];
+  const spacing = Math.max(160, 320 - diff * 32);   // closer together at higher diff
+  for (let z = spacing * 0.6; z < total; z += spacing * (0.8 + rand() * 0.5)) {
+    const x = (rand() - 0.5) * 1.3;   // -0.65 to +0.65 (within road)
+    const col = OBS_COLORS[Math.floor(rand() * OBS_COLORS.length)];
+    obstacles.push({ wz: z, x, col, hit: false, respawnIn: 0 });
   }
 }
 
@@ -798,7 +984,7 @@ function renderRoad(W, H, roadPos, playerX, tr) {
     }
   });
 
-  return {};
+  return { nearX, farX, HRZ, NEAR_W, FAR_W };
 }
 
 // ══ CAR RENDERER (top-down, facing up) ════════════════════
@@ -942,6 +1128,7 @@ function startRace(){
     nextQ:6500+Math.random()*3500,
     pool:buildPool(tr.diff),used:new Set(),
     playerX:0,steerVel:0,roadPos:0,tilt:0,offRoad:false,
+    crashed:false,crashTimer:0,boostRevTimer:0,
   });
   generateRoad(tr.diff, tr.scene);  // build road + theme-specific scenery
   steerL=false; steerR=false;
@@ -1006,10 +1193,12 @@ function loop(ts){
     S.speed*=0.92; // slow to stop during question
   }
 
-  // Boost decay
+  // Boost decay + periodic rev sound
   if(S.boosting){
     S.boostMs-=dt;
-    if(S.boostMs<=0){S.boosting=false;}
+    S.boostRevTimer-=dt;
+    if(S.boostRevTimer<=0){ sndBoostRev(); S.boostRevTimer=900; }
+    if(S.boostMs<=0){S.boosting=false; S.boostRevTimer=0;}
   }
 
   // Steering
@@ -1032,9 +1221,37 @@ function loop(ts){
     S.tilt += (S.steerVel * 9 - S.tilt) * 0.18;
   }
 
-  // Road advance
+  // Crash timer countdown — car is frozen for 2 s after collision
+  if(S.crashed){
+    S.crashTimer -= dt;
+    if(S.crashTimer <= 0){ S.crashed=false; S.crashTimer=0; }
+  }
+
+  // Obstacle respawn
+  obstacles.forEach(obs=>{
+    if(obs.hit && obs.respawnIn>0){
+      obs.respawnIn-=dt;
+      if(obs.respawnIn<=0){obs.hit=false;obs.respawnIn=0;}
+    }
+  });
+
+  // Road advance (skip during crash or question)
   const roadSpeed = S.speed * 0.00012;
-  if(!S.qActive) S.roadPos += roadSpeed * dt;
+  if(!S.qActive && !S.crashed) S.roadPos += roadSpeed * dt;
+
+  // Collision detection — check obstacles within ~60 world units
+  if(!S.crashed && !S.qActive){
+    const rp=S.roadPos%4000;
+    obstacles.forEach(obs=>{
+      if(obs.hit) return;
+      const dist=((obs.wz-rp)+4000)%4000;
+      if(dist>52||dist<1) return;
+      if(Math.abs(S.playerX-obs.x)<0.24){
+        obs.hit=true; obs.respawnIn=8000;
+        triggerCrash();
+      }
+    });
+  }
 
   // Off-road: |playerX| > 1.0 = both road edges exceeded
   S.offRoad = Math.abs(S.playerX) > 1.02;
@@ -1048,12 +1265,14 @@ function loop(ts){
 
   // ── RENDER ──
   gx.clearRect(0,0,W,H);
-  renderRoad(W, H, S.roadPos, S.playerX, tr);
+  const rd = renderRoad(W, H, S.roadPos, S.playerX, tr);
+  renderObstacles(W, H, S.roadPos, rd.nearX, rd.farX, rd.HRZ, rd.NEAR_W, rd.FAR_W);
 
-  // Car position: always centred horizontally on screen, fixed Y near bottom
-  const carX = W/2;
-  const carY = H * 0.76;
-  renderCar(carX, carY, car.col, S.tilt, S.boosting && !S.qActive, S.offRoad);
+  const carX = W/2, carY = H * 0.76;
+  if(!S.crashed || Math.floor(S.crashTimer/120)%2===0) {  // blink during crash
+    renderCar(carX, carY, car.col, S.tilt, S.boosting && !S.qActive, S.offRoad);
+  }
+  if(S.crashed) drawCrashEffect(carX, carY, 1 - S.crashTimer/2000);
 
   // ── HUD ──
   document.getElementById('hTime').textContent=fmtT(S.elapsed);
@@ -1062,7 +1281,7 @@ function loop(ts){
   document.getElementById('nFill').style.width=S.nitro+'%';
 
   // Question trigger
-  if(!S.qActive && S.elapsed>=S.nextQ) showQ();
+  if(!S.qActive && !S.crashed && S.elapsed>=S.nextQ) showQ();
 
   // Finish
   if(S.progress>=100){finishRace();return;}
@@ -1136,6 +1355,7 @@ function closeQ(){
 // ══ BOOST / SLOW ════════════════════════════════════════════
 function doBoost(){
   S.boosting=true; S.boostMs=5000; S.boosts++;
+  S.boostRevTimer=750;  // first rev at 0.75s, then every 0.9s
   S.nitro=Math.min(100,S.nitro+22);
   flash('boostOv'); sndBoost();
 }
