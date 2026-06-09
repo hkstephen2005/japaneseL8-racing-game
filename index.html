@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🏎️ 日本語グランプリ</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --blue:#00d4ff;--orange:#ff6b00;--green:#00ff88;--pink:#ff0080;
+  --yellow:#ffee00;--dark:#050510;--dark2:#0d0d2b;
+  --card:rgba(255,255,255,.05);--border:rgba(255,255,255,.1);
+}
+html,body{width:100%;height:100%;background:var(--dark);color:#fff;
+  font-family:'Noto Sans JP',sans-serif;overflow:hidden;user-select:none}
+
+.screen{position:absolute;inset:0;display:none;flex-direction:column;
+  align-items:center;justify-content:center;padding:20px;z-index:10}
+.screen.active{display:flex}
+#starfield{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+.screen-title{font-size:clamp(1.4rem,3vw,2rem);font-weight:900;
+  color:var(--blue);text-shadow:0 0 20px var(--blue);letter-spacing:.05em}
+.sub{color:rgba(255,255,255,.4);font-size:.8rem;margin-bottom:8px}
+.btn{padding:13px 36px;border:2px solid var(--blue);background:transparent;
+  color:var(--blue);font-family:inherit;font-size:.95rem;font-weight:700;
+  letter-spacing:.1em;cursor:pointer;transition:all .2s;text-transform:uppercase;border-radius:4px}
+.btn:hover{box-shadow:0 0 20px var(--blue);transform:translateY(-2px)}
+.btn.o{border-color:var(--orange);color:var(--orange)}.btn.o:hover{box-shadow:0 0 20px var(--orange)}
+.btn.g{border-color:var(--green);color:var(--green)}.btn.g:hover{box-shadow:0 0 20px var(--green)}
+.btn-row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.back{position:absolute;top:14px;left:14px;background:transparent;border:1px solid rgba(255,255,255,.2);
+  color:rgba(255,255,255,.5);padding:7px 14px;border-radius:5px;cursor:pointer;font-family:inherit;
+  font-size:.75rem;transition:all .2s;z-index:100}
+.back:hover{border-color:rgba(255,255,255,.5);color:#fff}
+
+/* ── TITLE ───────────────────────────────── */
+#s-title{gap:28px;text-align:center}
+.logo{font-size:clamp(2.2rem,6vw,4rem);font-weight:900;animation:glow 2.5s ease-in-out infinite alternate}
+@keyframes glow{from{text-shadow:0 0 20px var(--blue),0 0 40px var(--blue)}
+  to{text-shadow:0 0 40px var(--blue),0 0 80px var(--blue),0 0 120px rgba(0,212,255,.4)}}
+.logo-sub{font-size:1rem;color:rgba(255,255,255,.4);letter-spacing:.25em;text-transform:uppercase}
+.credit{color:rgba(255,255,255,.18);font-size:.65rem;margin-top:12px}
+
+/* ── CAR SELECT ───────────────────────────── */
+#s-car{gap:22px;overflow-y:auto;padding-top:60px}
+.cars-grid{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;max-width:860px}
+.car-card{width:116px;background:var(--card);border:2px solid var(--border);border-radius:12px;
+  padding:16px 10px;text-align:center;cursor:pointer;transition:all .2s;
+  display:flex;flex-direction:column;align-items:center;gap:7px}
+.car-card:hover{border-color:rgba(255,255,255,.3);transform:translateY(-4px)}
+.car-card.sel{border-color:var(--blue);box-shadow:0 0 20px rgba(0,212,255,.35);background:rgba(0,212,255,.08)}
+.car-name{font-size:.7rem;font-weight:700}.car-orig{font-size:.58rem;color:rgba(255,255,255,.35)}
+
+/* ── TRACK SELECT ─────────────────────────── */
+#s-track{gap:18px;overflow-y:auto;padding-top:60px}
+.tracks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));
+  gap:11px;max-width:880px;width:100%}
+.track-card{background:var(--card);border:2px solid var(--border);border-radius:10px;
+  padding:15px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.track-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--tc,var(--blue))}
+.track-card:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.25)}
+.track-card.sel{border-color:var(--tc,var(--blue));box-shadow:0 0 14px var(--tc,rgba(0,212,255,.3))}
+.t-num{font-size:.62rem;color:rgba(255,255,255,.35);margin-bottom:3px}
+.t-name{font-size:.88rem;font-weight:700;margin-bottom:2px}
+.t-jp{font-size:.68rem;color:rgba(255,255,255,.35);margin-bottom:3px}
+.t-lv{font-size:.68rem;font-weight:700}
+.dots{display:flex;gap:3px;margin-top:5px}
+.dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.18)}
+.dot.on{background:var(--tc,var(--blue))}
+.t-best{font-size:.62rem;color:var(--yellow);margin-top:5px}
+
+/* ── GAME SCREEN ──────────────────────────── */
+#s-game{padding:0;z-index:5;background:#000;justify-content:flex-start}
+#gameCanvas{display:block;width:100%;flex:1}
+
+.hud{width:100%;height:54px;background:rgba(0,0,0,.8);backdrop-filter:blur(10px);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 16px;z-index:20;border-bottom:1px solid rgba(255,255,255,.08);flex-shrink:0}
+.hi{display:flex;flex-direction:column;align-items:center;gap:1px}
+.hl{font-size:.52rem;letter-spacing:.15em;color:rgba(255,255,255,.35);text-transform:uppercase}
+.hv{font-size:1.1rem;font-weight:900;color:var(--blue);font-variant-numeric:tabular-nums}
+.hv.o{color:var(--orange)}.hv.g{color:var(--green)}
+.nitro-bar{width:72px;height:7px;background:rgba(255,255,255,.1);border-radius:4px;
+  overflow:hidden;border:1px solid rgba(0,212,255,.25)}
+.nitro-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--green));
+  border-radius:4px;box-shadow:0 0 6px var(--blue);transition:width .3s}
+.prog-wrap{position:absolute;top:54px;left:0;right:0;height:3px;
+  background:rgba(255,255,255,.08);z-index:20}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--green));
+  box-shadow:0 0 6px var(--blue);transition:width .2s}
+
+/* ── TOUCH STEER BUTTONS ─────────────────── */
+.steer-btns{position:absolute;bottom:16px;left:0;right:0;z-index:15;
+  display:flex;justify-content:space-between;padding:0 16px;pointer-events:none}
+.steer-btn{width:88px;height:66px;background:rgba(255,255,255,.12);
+  border:2px solid rgba(255,255,255,.25);border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:2rem;cursor:pointer;pointer-events:all;
+  transition:background .1s;-webkit-tap-highlight-color:transparent;user-select:none}
+.steer-btn:active{background:rgba(255,255,255,.3)}
+
+/* ── QUESTION MODAL ───────────────────────── */
+#q-modal{position:absolute;inset:0;background:rgba(0,0,0,.88);backdrop-filter:blur(8px);
+  z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+#q-modal.on{display:flex}
+.q-box{background:var(--dark2);border:2px solid var(--blue);border-radius:16px;
+  padding:24px 28px;max-width:560px;width:100%;box-shadow:0 0 40px rgba(0,212,255,.22)}
+.q-timer-bar{height:4px;background:rgba(255,255,255,.1);border-radius:2px;margin-bottom:16px;overflow:hidden}
+.q-timer-fill{height:100%;background:var(--orange);box-shadow:0 0 6px var(--orange)}
+.q-pat{font-size:.68rem;color:var(--blue);letter-spacing:.1em;text-transform:uppercase;margin-bottom:7px}
+.q-text{font-size:clamp(.95rem,2.5vw,1.3rem);font-weight:700;margin-bottom:20px;line-height:1.6}
+.q-text .blank{display:inline-block;min-width:70px;border-bottom:3px solid var(--orange);
+  color:var(--orange);text-align:center;padding:0 4px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{background:rgba(255,255,255,.04);border:2px solid rgba(255,255,255,.12);border-radius:9px;
+  padding:12px 14px;color:#fff;font-family:inherit;font-size:.9rem;cursor:pointer;
+  transition:all .15s;text-align:left;display:flex;align-items:center;gap:9px}
+.opt:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.35);transform:translateY(-2px)}
+.opt.ok{background:rgba(0,255,136,.18);border-color:var(--green);box-shadow:0 0 14px rgba(0,255,136,.22)}
+.opt.no{background:rgba(255,0,128,.15);border-color:var(--pink)}
+.opt.off{pointer-events:none}
+.opt-key{font-size:.7rem;color:rgba(255,255,255,.35);min-width:18px}
+.fb{text-align:center;margin-top:12px;font-size:1rem;font-weight:700;height:24px}
+.fb.ok{color:var(--green)}.fb.no{color:var(--pink)}
+
+/* ── COUNTDOWN ────────────────────────────── */
+.cdown{position:absolute;inset:0;z-index:25;display:flex;align-items:center;
+  justify-content:center;background:rgba(0,0,0,.72)}
+.cnum{font-size:8rem;font-weight:900;animation:cpop .8s ease-out}
+@keyframes cpop{0%{transform:scale(2);opacity:0}55%{transform:scale(.9);opacity:1}100%{transform:scale(1)}}
+
+/* ── PAUSE ────────────────────────────────── */
+.pause-menu{position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.88);
+  display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.pause-menu.on{display:flex}
+
+/* ── FLASH OVERLAYS ───────────────────────── */
+.boost-ov{position:fixed;inset:0;pointer-events:none;z-index:50;opacity:0;
+  background:radial-gradient(ellipse at center,rgba(0,212,255,.18),transparent 70%)}
+.boost-ov.flash{animation:bflash .5s ease-out forwards}
+@keyframes bflash{0%{opacity:1}100%{opacity:0}}
+.wrong-ov{position:fixed;inset:0;pointer-events:none;z-index:50;opacity:0;background:rgba(255,0,80,.14)}
+.wrong-ov.flash{animation:wflash .4s ease-out forwards}
+@keyframes wflash{0%,40%{opacity:1}100%{opacity:0}}
+
+/* ── FINISH ───────────────────────────────── */
+#s-finish{gap:18px;overflow-y:auto;padding:40px 20px}
+.fin-time{font-size:clamp(2rem,6vw,3.8rem);font-weight:900;color:var(--yellow);text-shadow:0 0 28px var(--yellow)}
+.stats-row{display:flex;gap:20px;flex-wrap:wrap;justify-content:center}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:13px 22px;text-align:center}
+.stat-v{font-size:1.5rem;font-weight:900;color:var(--blue)}
+.stat-l{font-size:.62rem;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:.1em;margin-top:3px}
+.lb{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;width:100%;max-width:400px}
+.lb-title{font-size:.75rem;color:var(--yellow);letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px;text-align:center}
+.lb-row{display:flex;justify-content:space-between;align-items:center;
+  padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:.88rem}
+.lb-row:last-child{border-bottom:none}
+.lb-r{color:rgba(255,255,255,.35);min-width:22px;font-size:.75rem}
+.lb-row.new .lb-r{color:var(--yellow)}
+.lb-t{font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums}
+.stars{font-size:2.2rem;letter-spacing:4px}
+.lb-overlay{position:fixed;inset:0;background:rgba(0,0,0,.95);z-index:200;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  padding:40px 20px;overflow-y:auto}
+
+/* ── OFFROAD WARN ─────────────────────────── */
+.offroad-warn{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);
+  background:rgba(255,100,0,.85);color:#fff;font-weight:900;font-size:.85rem;
+  padding:6px 18px;border-radius:20px;z-index:18;opacity:0;transition:opacity .2s;pointer-events:none}
+.offroad-warn.on{opacity:1}
+
+@media(max-width:580px){.opts{grid-template-columns:1fr}.car-card{width:98px}
+  .tracks-grid{grid-template-columns:repeat(2,1fr)}}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:2px}
+</style>
+</head>
+<body>
+<canvas id="starfield"></canvas>
+<div class="boost-ov" id="boostOv"></div>
+<div class="wrong-ov" id="wrongOv"></div>
+
+<!-- ══ TITLE ══ -->
+<div class="screen active" id="s-title">
+  <div class="logo">🏎️ 日本語グランプリ</div>
+  <div class="logo-sub">Japanese Grammar Racing</div>
+  <div class="btn-row">
+    <button class="btn o" onclick="nav('car')">START RACE</button>
+    <button class="btn"   onclick="showLB()">LEADERBOARD</button>
+  </div>
+  <div class="credit">N5–N1 Grammar · 10 Tracks · 7 Cars · L8 Grammar Bank</div>
+</div>
+
+<!-- ══ CAR SELECT ══ -->
+<div class="screen" id="s-car">
+  <button class="back" onclick="nav('title')">← Back</button>
+  <div class="screen-title">CHOOSE YOUR CAR</div>
+  <div class="sub">Select your racing machine</div>
+  <div class="cars-grid" id="carsGrid"></div>
+  <button class="btn o" onclick="nav('track')">NEXT →</button>
+</div>
+
+<!-- ══ TRACK SELECT ══ -->
+<div class="screen" id="s-track">
+  <button class="back" onclick="nav('car')">← Back</button>
+  <div class="screen-title">SELECT CIRCUIT</div>
+  <div class="sub">10 circuits · N5 to N1 · use ← → to steer</div>
+  <div class="tracks-grid" id="tracksGrid"></div>
+  <button class="btn o" onclick="startRace()">RACE! 🏁</button>
+</div>
+
+<!-- ══ GAME ══ -->
+<div class="screen" id="s-game">
+  <div class="hud">
+    <div class="hi"><span class="hl">SPEED</span><span class="hv o" id="hSpd">0</span></div>
+    <div class="hi"><span class="hl">TIME</span><span class="hv" id="hTime">00:00.00</span></div>
+    <div class="hi"><span class="hl">TRACK</span><span class="hv" id="hTrack">1</span></div>
+    <div class="hi">
+      <span class="hl">NITRO</span>
+      <div class="nitro-bar"><div class="nitro-fill" id="nFill" style="width:0%"></div></div>
+    </div>
+    <div class="hi"><span class="hl">✅</span><span class="hv g" id="hOk">0</span></div>
+    <button class="btn" style="padding:5px 10px;font-size:.7rem" onclick="togglePause()">⏸</button>
+  </div>
+  <div class="prog-wrap"><div class="prog-fill" id="pFill" style="width:0%"></div></div>
+  <canvas id="gameCanvas"></canvas>
+  <!-- Touch steering -->
+  <div class="steer-btns">
+    <div class="steer-btn" id="steerL" ontouchstart="steerL=true" ontouchend="steerL=false"
+         onmousedown="steerL=true" onmouseup="steerL=false">◀</div>
+    <div class="steer-btn" id="steerR" ontouchstart="steerR=true" ontouchend="steerR=false"
+         onmousedown="steerR=true" onmouseup="steerR=false">▶</div>
+  </div>
+  <div class="offroad-warn" id="offroadWarn">⚠ OFF ROAD — SLOW DOWN!</div>
+  <!-- Question modal -->
+  <div id="q-modal">
+    <div class="q-box">
+      <div class="q-timer-bar"><div class="q-timer-fill" id="qBar" style="width:100%"></div></div>
+      <div class="q-pat" id="qPat"></div>
+      <div class="q-text" id="qText"></div>
+      <div class="opts" id="qOpts"></div>
+      <div class="fb" id="qFb"></div>
+    </div>
+  </div>
+  <!-- Countdown -->
+  <div class="cdown" id="cdown"><div class="cnum" id="cnum" style="color:var(--orange)">3</div></div>
+  <!-- Pause -->
+  <div class="pause-menu" id="pauseMenu">
+    <div style="font-size:2rem;font-weight:900;color:var(--blue)">PAUSED</div>
+    <button class="btn" onclick="togglePause()">RESUME</button>
+    <button class="btn o" onclick="quitRace()">QUIT RACE</button>
+  </div>
+</div>
+
+<!-- ══ FINISH ══ -->
+<div class="screen" id="s-finish">
+  <div style="font-size:1.4rem;font-weight:900;color:var(--blue);letter-spacing:.08em">RACE COMPLETE 🏁</div>
+  <div class="stars" id="finStars">⭐⭐⭐</div>
+  <div class="fin-time" id="finTime">00:00.00</div>
+  <div class="stats-row">
+    <div class="stat"><div class="stat-v" id="sOk">0</div><div class="stat-l">Correct</div></div>
+    <div class="stat"><div class="stat-v" id="sNo">0</div><div class="stat-l">Wrong</div></div>
+    <div class="stat"><div class="stat-v" id="sBst">0</div><div class="stat-l">Boosts</div></div>
+  </div>
+  <div class="lb" id="finLb"></div>
+  <div class="btn-row">
+    <button class="btn o" onclick="startRace()">RACE AGAIN</button>
+    <button class="btn"   onclick="nav('track')">CHANGE TRACK</button>
+    <button class="btn"   onclick="nav('title')">MAIN MENU</button>
+  </div>
+</div>
+
+<script>
+// ══ DATA ══════════════════════════════════════════════════════
+const CARS=[
+  {id:"mcl",name:"McLaren",    orig:"🇬🇧 UK",    col:"#ff8800"},
+  {id:"lot",name:"Lotus",      orig:"🇬🇧 UK",    col:"#22cc44"},
+  {id:"bug",name:"Bugatti",    orig:"🇫🇷 France",col:"#1155ee"},
+  {id:"gtr",name:"Nissan GT-R",orig:"🇯🇵 Japan", col:"#cc1111"},
+  {id:"koe",name:"Koenigsegg", orig:"🇸🇪 Sweden",col:"#eecc00"},
+  {id:"pag",name:"Pagani",     orig:"🇮🇹 Italy", col:"#9933ff"},
+  {id:"rim",name:"Rimac",      orig:"🇭🇷 Croatia",col:"#00ccee"},
+];
+
+// Each track has: sky gradient, grass stripe pair, scenery type, horizon type
+const TRACKS=[
+  {id:1, name:"Tokyo Night",       jp:"東京ナイト",        lv:"N5",col:"#00d4ff",diff:1,dur:55,
+   sky:["#020210","#060820"], grass:["#06060e","#08081c"], scene:"city",   horizon:"tokyo"},
+  {id:2, name:"Osaka Bay",         jp:"大阪ベイ",          lv:"N5",col:"#0088ff",diff:1,dur:55,
+   sky:["#020c1e","#030e28"], grass:["#030a18","#04111e"], scene:"port",   horizon:"ocean"},
+  {id:3, name:"Kyoto Temple",      jp:"京都テンプル",      lv:"N5",col:"#ff6600",diff:2,dur:65,
+   sky:["#240a00","#3e1200"], grass:["#1c0a00","#2a0e00"], scene:"autumn", horizon:"pagoda"},
+  {id:4, name:"Mt. Fuji",          jp:"富士山",            lv:"N4",col:"#ccddff",diff:2,dur:65,
+   sky:["#0a1020","#141e30"], grass:["#122808","#183410"], scene:"pine",   horizon:"fuji"},
+  {id:5, name:"Hokkaido Snow",     jp:"北海道スノー",      lv:"N4",col:"#88ccff",diff:3,dur:75,
+   sky:["#a8b8cc","#c0ccd8"], grass:["#c8d4e0","#d4dce8"], scene:"snow",   horizon:"snowfield"},
+  {id:6, name:"Akihabara",         jp:"秋葉原",            lv:"N4",col:"#ff00ff",diff:3,dur:75,
+   sky:["#0c0014","#18002a"], grass:["#08000e","#0c0016"], scene:"neon",   horizon:"neon_city"},
+  {id:7, name:"Shibuya Crossing",  jp:"渋谷クロス",        lv:"N3",col:"#ffcc00",diff:3,dur:85,
+   sky:["#100e04","#1e1a06"], grass:["#0e0c04","#181408"], scene:"urban",  horizon:"shibuya"},
+  {id:8, name:"Hiroshima Circuit", jp:"広島サーキット",    lv:"N3",col:"#ff88aa",diff:4,dur:85,
+   sky:["#200c18","#300e24"], grass:["#1a0c14","#221018"], scene:"sakura", horizon:"hills"},
+  {id:9, name:"Okinawa Coast",     jp:"沖縄コースト",      lv:"N2",col:"#00ff88",diff:4,dur:95,
+   sky:["#041828","#062434"], grass:["#0a2a14","#0e3018"], scene:"palm",   horizon:"ocean_day"},
+  {id:10,name:"Fuji Speedway",     jp:"富士スピードウェイ",lv:"N1",col:"#ff3300",diff:5,dur:115,
+   sky:["#120404","#200606"], grass:["#0e0404","#180606"], scene:"circuit",horizon:"grandstand"},
+];
+
+const QS=[
+  {id:"v1",d:1,pat:"い形容詞",q:"「たかい」の意味は？",ok:"expensive / tall",ops:["expensive / tall","cheap / やすい","fun / たのしい","scary / こわい"]},
+  {id:"v2",d:1,pat:"い形容詞",q:"「たのしい」の意味は？",ok:"fun / enjoyable",ops:["fun / enjoyable","boring / つまらない","painful / いたい","new / あたらしい"]},
+  {id:"v3",d:1,pat:"い形容詞",q:"「こわい」の意味は？",ok:"scary",ops:["scary","cute","boring","cheap"]},
+  {id:"v4",d:1,pat:"い形容詞",q:"「あたらしい」の意味は？",ok:"new",ops:["new","old","long","short"]},
+  {id:"v5",d:1,pat:"時間表現",q:"「きのう」を英語で？",ok:"yesterday",ops:["yesterday","today","tomorrow","last week"]},
+  {id:"v6",d:1,pat:"時間表現",q:"「らいしゅう」を英語で？",ok:"next week",ops:["next week","last week","this week","next month"]},
+  {id:"v7",d:1,pat:"時間表現",q:"「せんげつ」を英語で？",ok:"last month",ops:["last month","next month","last year","this month"]},
+  {id:"v8",d:1,pat:"時間表現",q:"「ことし」を英語で？",ok:"this year",ops:["this year","last year","next year","next month"]},
+  {id:"v9",d:1,pat:"時間表現",q:"「きょねん」を英語で？",ok:"last year",ops:["last year","this year","next year","last month"]},
+  {id:"a1",d:2,pat:"〜かった",q:"「おいしい」の過去形（was）は？",ok:"おいしかった",ops:["おいしかった","おいしいかった","おいしくなかった","おいしいでした"]},
+  {id:"a2",d:2,pat:"〜かった",q:"「さむい」の過去形（was）は？",ok:"さむかった",ops:["さむかった","さむいでした","さむかれた","さむいかった"]},
+  {id:"a3",d:2,pat:"〜かった",q:"「たかい」の過去形（was）は？",ok:"たかかった",ops:["たかかった","たかいかった","たかいでした","たかくかった"]},
+  {id:"a4",d:2,pat:"〜かった",q:"「こわい」の過去形（was）は？",ok:"こわかった",ops:["こわかった","こわいかった","こわくなかった","こわいでした"]},
+  {id:"a5",d:2,pat:"〜ました",q:"「たべます」の過去形は？",ok:"たべました",ops:["たべました","たべます","たべませんでした","たべていた"]},
+  {id:"a6",d:2,pat:"〜ました",q:"きのう、テレビを___（watched）。",ok:"みました",ops:["みました","みます","みましたか","みていた"]},
+  {id:"a7",d:2,pat:"〜ました",q:"きのう、こうえんへ___（went）。",ok:"いきました",ops:["いきました","いきます","きました","いきましたか"]},
+  {id:"a8",d:2,pat:"〜ました",q:"せんしゅう、ほんを___（bought）。",ok:"かいました",ops:["かいました","かいます","かっていた","かいでした"]},
+  {id:"a9",d:2,pat:"〜かったです",q:"ようちえんのころは___（was cute）です。",ok:"かわいかった",ops:["かわいかった","かわいいだった","かわいでした","かわかった"]},
+  {id:"b1",d:3,pat:"〜ませんでした",q:"「みました」の否定形（did not watch）は？",ok:"みませんでした",ops:["みませんでした","みなかった","みませんです","みていません"]},
+  {id:"b2",d:3,pat:"〜ませんでした",q:"きのう、テレビを___（did not watch）。",ok:"みませんでした",ops:["みませんでした","みなかった","みないでした","みませんです"]},
+  {id:"b3",d:3,pat:"〜くなかった",q:"「おもしろい」の過去否定（was not interesting）は？",ok:"おもしろくなかった",ops:["おもしろくなかった","おもしろじゃなかった","おもしろいくなかった","おもしろくありません"]},
+  {id:"b4",d:3,pat:"〜くなかった",q:"「たのしい」の過去否定（was not fun）は？",ok:"たのしくなかった",ops:["たのしくなかった","たのしくありません","たのしじゃなかった","たのしくなかれた"]},
+  {id:"b5",d:3,pat:"〜ましたか",q:"きのう、ラーメンを___（Did you eat?）",ok:"たべましたか",ops:["たべましたか","たべますか","たべましたね","たべたか"]},
+  {id:"b6",d:3,pat:"〜ましたか",q:"Q:がっこうへいきましたか？ A:はい、___。",ok:"いきました",ops:["いきました","いきます","いきませんでした","いきましたか"]},
+  {id:"b7",d:3,pat:"〜たいです",q:"とうきょうへ___（want to go）。",ok:"いきたいです",ops:["いきたいです","いきましょう","いきたくないです","いきました"]},
+  {id:"b8",d:3,pat:"〜ましょう",q:"レストランで___（let's eat）。",ok:"たべましょう",ops:["たべましょう","たべましたか","たべてください","たべたいです"]},
+  {id:"b9",d:3,pat:"何でいきましたか",q:"なにで___（How did you go?）",ok:"いきましたか",ops:["いきましたか","いきますか","いきましたね","いきましたよ"]},
+  {id:"c1",d:4,pat:"〜だった",q:"「きれい」の過去形（was beautiful）は？",ok:"きれいだった",ops:["きれいだった","きれいかった","きれいでした","きれいくなかった"]},
+  {id:"c2",d:4,pat:"〜じゃなかった",q:"あのホテルは___（was not clean）。（きれい）",ok:"きれいじゃなかった",ops:["きれいじゃなかった","きれいくなかった","きれいではなかった","きれいだった"]},
+  {id:"c3",d:4,pat:"よく／ぜんぜん",q:"「ぜんぜん」は___と一緒に使う。",ok:"negative（ません）",ops:["negative（ません）","positive（ます）","past（ました）","want（たい）"]},
+  {id:"c4",d:4,pat:"よく／ぜんぜん",q:"わたしはぜんぜんえいがかんへ___。",ok:"いきません",ops:["いきません","いきます","いきました","いきましょう"]},
+  {id:"c5",d:4,pat:"動詞基本体",q:"「のみます」の基本体（dictionary form）は？",ok:"のむ",ops:["のむ","のみる","のぶ","のみます"]},
+  {id:"c6",d:4,pat:"動詞基本体",q:"「ねます」の基本体（dictionary form）は？",ok:"ねる",ops:["ねる","ねます","ねく","ねむ"]},
+  {id:"c7",d:4,pat:"動詞基本体",q:"「きます」（come）の基本体は？",ok:"くる",ops:["くる","きる","こる","かる"]},
+  {id:"c8",d:4,pat:"〜たくないです",q:"なまえを___（do not want to write）。",ok:"かきたくないです",ops:["かきたくないです","かきたいです","かきませんでした","かきましょう"]},
+  {id:"c9",d:4,pat:"動詞基本体",q:"「します」の基本体は？",ok:"する",ops:["する","します","しる","さる"]},
+  {id:"d1",d:5,pat:"〜てください",q:"１２時にひるごはんを___（please eat）。",ok:"たべてください",ops:["たべてください","たべましょう","たべたいです","たべてはいけません"]},
+  {id:"d2",d:5,pat:"〜て（命令形）",q:"「立って！」の意味は？",ok:"Stand up!",ops:["Stand up!","Sit down!","Be quiet!","Walk!"]},
+  {id:"d3",d:5,pat:"〜て（命令形）",q:"「すわって！」の意味は？",ok:"Sit down!",ops:["Sit down!","Stand up!","Stop!","Sing!"]},
+  {id:"d4",d:5,pat:"〜て（命令形）",q:"「だまって！」の意味は？",ok:"Be quiet!",ops:["Be quiet!","Stand up!","Hurry up!","Sit down!"]},
+  {id:"d5",d:5,pat:"〜てはいけません",q:"「〜てはいけません」の意味は？",ok:"must not ~",ops:["must not ~","please do ~","let's ~","want to ~"]},
+  {id:"d6",d:5,pat:"〜てください",q:"水曜日に___（please study）。",ok:"べんきょうしてください",ops:["べんきょうしてください","べんきょうしましょう","べんきょうしたいです","べんきょうしました"]},
+  {id:"d7",d:5,pat:"どうでしたか",q:"イギリスは___（How was it?）",ok:"どうでしたか",ops:["どうでしたか","どうですか","どうしましたか","なんでしたか"]},
+  {id:"d8",d:5,pat:"どうでしたか",q:"Q:えいがはどうでしたか？ A:___（was interesting）",ok:"おもしろかったです",ops:["おもしろかったです","おもしろいです","おもしろくなかったです","おもしろでした"]},
+  {id:"d9",d:5,pat:"翻訳",q:"「Canada was さむい.」を日本語に？",ok:"カナダはさむかった。",ops:["カナダはさむかった。","カナダはさむい。","カナダはさむくなかった。","カナダはさむいでした。"]},
+];
+
+// ══ STATE ═══════════════════════════════════════════════════
+let S={
+  car:CARS[0].id, track:TRACKS[0].id,
+  running:false, paused:false,
+  elapsed:0, lastTs:0, progress:0,
+  speed:0, targetSpeed:220,
+  boosting:false, boostMs:0,
+  ok:0, no:0, boosts:0, nitro:0,
+  qActive:false, nextQ:0, pool:[], used:new Set(),
+  rafId:null, qInt:null,
+  // steering
+  playerX:0,    // world lateral offset in road widths (-1=left edge, 1=right edge)
+  steerVel:0,   // steering velocity
+  roadPos:0,    // progress along road curve
+  tilt:0,       // car visual tilt
+  offRoad:false,
+};
+// Global steering flags (set from keyboard + touch buttons)
+let steerL=false, steerR=false;
+
+// ══ CANVAS SETUP ════════════════════════════════════════════
+const gc=document.getElementById('gameCanvas');
+const gx=gc.getContext('2d');
+function resizeCanvas(){
+  gc.width=window.innerWidth;
+  gc.height=window.innerHeight-54-3; // minus HUD and progress bar
+}
+resizeCanvas();
+window.addEventListener('resize',resizeCanvas);
+
+// ══ AUDIO ═══════════════════════════════════════════════════
+let AC=null;
+const ac=()=>{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();return AC;};
+function tone(f,type,dur,vol=0.25){
+  try{const c=ac(),o=c.createOscillator(),g=c.createGain();
+    o.connect(g);g.connect(c.destination);o.type=type;o.frequency.value=f;
+    g.gain.setValueAtTime(vol,c.currentTime);g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+dur);
+    o.start();o.stop(c.currentTime+dur);}catch(e){}
+}
+function sndBoost(){try{const c=ac(),o=c.createOscillator(),g=c.createGain();
+  o.connect(g);g.connect(c.destination);o.type="sawtooth";
+  o.frequency.setValueAtTime(180,c.currentTime);o.frequency.exponentialRampToValueAtTime(900,c.currentTime+.35);
+  g.gain.setValueAtTime(0.3,c.currentTime);g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+.6);
+  o.start();o.stop(c.currentTime+.6);}catch(e){}}
+function sndOk(){[523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,"triangle",.22,.2),i*95))}
+function sndNo(){tone(180,"square",.45,.18);setTimeout(()=>tone(100,"square",.3,.15),100)}
+function sndEngine(){try{const c=ac(),o=c.createOscillator(),g=c.createGain();
+  o.connect(g);g.connect(c.destination);o.type="sawtooth";
+  o.frequency.setValueAtTime(70,c.currentTime);o.frequency.exponentialRampToValueAtTime(220,c.currentTime+1.6);
+  g.gain.setValueAtTime(0.14,c.currentTime);g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+1.6);
+  o.start();o.stop(c.currentTime+1.6);}catch(e){}}
+
+// ══ STARFIELD ═══════════════════════════════════════════════
+(function(){
+  const cv=document.getElementById("starfield"),cx=cv.getContext("2d");
+  cv.width=window.innerWidth;cv.height=window.innerHeight;
+  const st=Array.from({length:200},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,
+    r:Math.random()*1.4,a:Math.random(),spd:Math.random()*0.5}));
+  (function draw(){cx.clearRect(0,0,cv.width,cv.height);
+    st.forEach(s=>{s.a+=.008*s.spd;cx.beginPath();cx.arc(s.x,s.y,s.r,0,Math.PI*2);
+      cx.fillStyle=`rgba(255,255,255,${.2+.8*Math.abs(Math.sin(s.a))})`;cx.fill();});
+    requestAnimationFrame(draw);})();
+})();
+
+// ══ ROAD SEGMENT GENERATION (2:1 straight:curve) ═════════════
+let roadSegs = [];   // pre-generated curve values per unit
+let scenery  = [];   // roadside objects [{wz, side, type, col, w, h}]
+
+function generateRoad(diff, sceneType) {
+  roadSegs = [];
+  const total = 4000;
+  let i = 0;
+  const rand = (() => { let s=diff*1234+42; return ()=>{ s=(s*16807)%2147483647; return(s-1)/2147483646; }; })();
+  while (i < total) {
+    const sl  = Math.floor(90 + rand() * 110);
+    const sl2 = Math.floor(70 + rand() * 90);
+    for (let j=0; j<sl+sl2; j++) roadSegs.push(0);
+    i += sl + sl2;
+    const cl  = Math.floor(55 + rand() * 55);
+    const amp = (0.4 + rand() * 0.6) * diff * 0.008 * (rand() < 0.5 ? 1 : -1);
+    for (let j=0; j<cl; j++) roadSegs.push(amp * Math.sin(j / cl * Math.PI));
+    i += cl;
+  }
+
+  // ── Scenery — theme-dependent ──────────────────────────────
+  scenery = [];
+  const sp = 11 + rand() * 12; // spacing seed
+
+  for (let z = 8; z < total; z += sp + rand() * 10) {
+    const side = rand() < 0.5 ? -1 : 1;
+    let obj;
+
+    if (sceneType === 'snow') {
+      // Snow-covered trees: white/grey rounded crowns
+      const tw = 10+rand()*10, th = 18+rand()*22;
+      obj = {wz:z,side,type:'tree',col:`hsl(210,25%,${68+rand()*18}%)`,w:tw,h:th,snow:true};
+
+    } else if (sceneType === 'sakura') {
+      // Cherry blossoms: pink/white ellipses
+      const tw = 12+rand()*10, th = 20+rand()*24;
+      const hue = 330+rand()*30;
+      obj = {wz:z,side,type:'tree',col:`hsl(${hue},55%,${60+rand()*20}%)`,w:tw,h:th};
+
+    } else if (sceneType === 'autumn') {
+      // Autumn maples: deep red/orange
+      const tw = 10+rand()*10, th = 18+rand()*26;
+      const hue = 10+rand()*30; // orange-red
+      obj = {wz:z,side,type:'tree',col:`hsl(${hue},65%,${32+rand()*18}%)`,w:tw,h:th};
+
+    } else if (sceneType === 'pine') {
+      // Pine trees: dark green, triangular
+      const tw = 10+rand()*8, th = 26+rand()*30;
+      obj = {wz:z,side,type:'pine',col:`hsl(${125+rand()*20},45%,${12+rand()*10}%)`,w:tw,h:th};
+
+    } else if (sceneType === 'palm') {
+      // Palm trees: tall thin trunk, frond burst at top
+      const tw = 6+rand()*6, th = 30+rand()*40;
+      obj = {wz:z,side,type:'palm',col:`hsl(${90+rand()*30},50%,${20+rand()*15}%)`,w:tw,h:th};
+
+    } else if (sceneType === 'neon') {
+      // Neon signs / lit buildings
+      const bw = 14+rand()*20, bh = 25+rand()*55;
+      const hue = rand()*360;
+      obj = {wz:z,side,type:'bldg',col:`hsl(${hue},15%,12%)`,w:bw,h:bh,
+             wlit:`hsl(${hue},90%,60%)`,neon:true};
+
+    } else if (sceneType === 'city' || sceneType === 'urban' || sceneType === 'shibuya') {
+      // City buildings — mix heights, lit windows
+      const bw = 16+rand()*26, bh = 30+rand()*90;
+      const hue = 200+rand()*160;
+      obj = {wz:z,side,type:'bldg',col:`hsl(${hue},14%,${13+rand()*8}%)`,
+             w:bw,h:bh,wlit:`rgba(255,215,90,${0.5+rand()*0.35})`};
+
+    } else if (sceneType === 'port') {
+      // Mix: cranes (tall thin) + warehouses (wide short)
+      const isCrane = rand() < 0.35;
+      obj = isCrane
+        ? {wz:z,side,type:'bldg',col:'#1a2030',w:6+rand()*4,h:40+rand()*50,wlit:'rgba(255,180,40,0.7)',crane:true}
+        : {wz:z,side,type:'bldg',col:'#182028',w:22+rand()*24,h:16+rand()*20,wlit:'rgba(200,220,255,0.3)'};
+
+    } else if (sceneType === 'circuit') {
+      // Grandstands (tiered rectangles) + tyre barriers
+      const isTyre = rand() < 0.4;
+      obj = isTyre
+        ? {wz:z,side,type:'bldg',col:'#cc2200',w:8+rand()*6,h:6+rand()*6,w:14,h:10}
+        : {wz:z,side,type:'bldg',col:'#2a2a2a',w:20+rand()*20,h:20+rand()*30,
+           wlit:`rgba(255,255,255,${0.3+rand()*0.3})`};
+
+    } else {
+      // Default: mixed green trees
+      const tw = 9+rand()*9, th = 22+rand()*32;
+      obj = {wz:z,side,type:'tree',col:`hsl(${100+rand()*35},42%,${12+rand()*10}%)`,w:tw,h:th};
+    }
+
+    if (obj) scenery.push(obj);
+  }
+}
+
+function getSegCurve(pos) {
+  if (!roadSegs.length) return 0;
+  return roadSegs[Math.floor(Math.abs(pos)) % roadSegs.length];
+}
+
+// Integrate curve values from car position looking LOOK units ahead.
+// Returns lateral displacement in curve units (calibrated in renderRoad).
+function computeHorizonShift(roadPos) {
+  const LOOK = 280, STEPS = 70;
+  let acc = 0;
+  for (let k = 1; k <= STEPS; k++) acc += getSegCurve(roadPos + k * LOOK / STEPS) * (LOOK / STEPS);
+  return acc;  // ~±2 at diff=5 in a curve section
+}
+
+// ══ PSEUDO-3D ROAD RENDERER ═══════════════════════════════════
+// Coordinate model:
+//   playerX   — car lateral position in road-half-widths
+//               0=centre, ±1=edge, >±1=off road
+//   nearX     — screen X of road centre at the car's row
+//               = W/2 − playerX × NEAR_W/2
+//               (camera follows car; when car is at right edge, road
+//                centre appears to the LEFT of W/2)
+//   farX      — screen X of road centre at the horizon
+//               = nearX + upcoming-curve horizontal displacement
+//   Each strip's centre = lerp(farX, nearX, t)  where t∈[0=horizon,1=near]
+function renderRoad(W, H, roadPos, playerX, tr) {
+  const sky=tr.sky, trackDiff=tr.diff, trackCol=tr.col;
+  const grass0=tr.grass[0], grass1=tr.grass[1];
+  const HRZ    = Math.floor(H * 0.40);
+  const NEAR_W = W * 0.60;
+  const FAR_W  = 26;
+  const NS     = 150;
+
+  // ── Sky ────────────────────────────────────────────────────
+  const skyGrad = gx.createLinearGradient(0, 0, 0, HRZ);
+  skyGrad.addColorStop(0, sky[0]); skyGrad.addColorStop(1, sky[1]);
+  gx.fillStyle = skyGrad; gx.fillRect(0, 0, W, HRZ);
+
+  // ── Horizon decoration (theme-specific) ────────────────────
+  const h = tr.horizon;
+  if (h === 'fuji') {
+    // Mt. Fuji silhouette
+    gx.fillStyle = '#2a3a4a';
+    gx.beginPath(); gx.moveTo(W*0.15,HRZ); gx.lineTo(W*0.5,HRZ-95); gx.lineTo(W*0.85,HRZ); gx.closePath(); gx.fill();
+    gx.fillStyle = '#c8d8e8';
+    gx.beginPath(); gx.moveTo(W*0.41,HRZ-48); gx.lineTo(W*0.5,HRZ-95); gx.lineTo(W*0.59,HRZ-48); gx.lineTo(W*0.52,HRZ-52); gx.lineTo(W*0.48,HRZ-52); gx.closePath(); gx.fill();
+  } else if (h === 'tokyo' || h === 'shibuya' || h === 'neon_city') {
+    // City skyline silhouette
+    const col = h==='neon_city' ? '#1a0028' : '#0a0a1e';
+    [[0.00,0.06,0.45],[0.07,0.04,0.60],[0.12,0.05,0.35],[0.18,0.08,0.70],
+     [0.27,0.06,0.50],[0.34,0.04,0.30],[0.38,0.07,0.65],[0.46,0.04,0.28],
+     [0.51,0.06,0.55],[0.58,0.05,0.42],[0.64,0.08,0.75],[0.73,0.05,0.38],
+     [0.79,0.06,0.60],[0.86,0.04,0.45],[0.91,0.07,0.50],[0.95,0.04,0.35]]
+    .forEach(([x,w,fh]) => {
+      gx.fillStyle = col;
+      gx.fillRect(W*x, HRZ-fh*80, W*w, fh*80+2);
+      if (h==='neon_city') { // random neon window dots
+        gx.fillStyle=`hsl(${(x*1000|0)%360},90%,60%)`;
+        gx.fillRect(W*x+W*w*0.2, HRZ-fh*60, W*w*0.15, W*w*0.15);
+        gx.fillRect(W*x+W*w*0.6, HRZ-fh*40, W*w*0.15, W*w*0.15);
+      }
+    });
+  } else if (h === 'pagoda') {
+    // Kyoto pagoda silhouette (right side)
+    gx.fillStyle = '#1a0400';
+    const px=W*0.72, py=HRZ, pw=W*0.07;
+    for (let k=0;k<5;k++){
+      const tw=pw*(1-k*0.14), ty=py-(k*22+18);
+      gx.fillRect(px-tw/2, ty-18, tw, 18);
+      gx.fillRect(px-tw*0.6, ty-22, tw*1.2, 4); // eave
+    }
+    gx.fillRect(px-2, py-130, 4, 20); // spire
+    // Second smaller pagoda left
+    const px2=W*0.22, pw2=W*0.05;
+    for (let k=0;k<4;k++){
+      const tw=pw2*(1-k*0.15), ty=py-(k*18+14);
+      gx.fillRect(px2-tw/2,ty-14,tw,14);
+      gx.fillRect(px2-tw*0.6,ty-17,tw*1.2,3);
+    }
+  } else if (h === 'ocean' || h === 'ocean_day') {
+    // Ocean horizon band
+    const oc = h==='ocean_day' ? '#054878' : '#021830';
+    gx.fillStyle = oc;
+    gx.fillRect(0, HRZ-10, W, 14);
+    // Subtle shimmer
+    gx.fillStyle = 'rgba(255,255,255,0.04)';
+    for(let wx=0;wx<W;wx+=22+((roadPos*3|0)%8)){
+      gx.fillRect(wx, HRZ-6, 12, 2);
+    }
+    if (h==='ocean_day') {
+      // Distant island
+      gx.fillStyle = '#0a3020';
+      gx.beginPath(); gx.ellipse(W*0.75, HRZ-4, W*0.08, 8, 0, 0, Math.PI); gx.fill();
+    }
+  } else if (h === 'snowfield') {
+    // Snowy horizon
+    gx.fillStyle = '#d0d8e4';
+    gx.fillRect(0, HRZ-6, W, 10);
+    gx.fillStyle = '#e0e8f0';
+    gx.fillRect(0, HRZ-3, W, 5);
+  } else if (h === 'hills') {
+    // Gentle hills with sakura pink tinge
+    gx.fillStyle = '#1e0c18';
+    gx.beginPath(); gx.moveTo(0,HRZ);
+    for(let hx=0;hx<=W;hx+=W/20){ gx.lineTo(hx, HRZ-12-Math.sin(hx/W*Math.PI*3)*18); }
+    gx.lineTo(W,HRZ); gx.closePath(); gx.fill();
+  } else if (h === 'grandstand') {
+    // Racing grandstands
+    gx.fillStyle = '#1a1a1a';
+    gx.fillRect(0, HRZ-30, W*0.35, 32);
+    gx.fillRect(W*0.65, HRZ-30, W*0.35, 32);
+    // Seat rows
+    for(let r=0;r<4;r++){
+      gx.fillStyle=r%2?'#333':'#222';
+      gx.fillRect(2, HRZ-28+r*7, W*0.33, 6);
+      gx.fillRect(W*0.67, HRZ-28+r*7, W*0.31, 6);
+    }
+    // Chequered flag strips
+    for(let f=0;f<8;f++){
+      gx.fillStyle=f%2?'#fff':'#000';
+      gx.fillRect(W*0.35+f*(W*0.04), HRZ-8, W*0.04, 8);
+    }
+  }
+
+  const hGrad = gx.createLinearGradient(0, HRZ-18, 0, HRZ+6);
+  hGrad.addColorStop(0, 'rgba(0,0,0,0)'); hGrad.addColorStop(1, trackCol + '55');
+  gx.fillStyle = hGrad; gx.fillRect(0, HRZ-18, W, 24);
+
+  // ── Key X positions ───────────────────────────────────────
+  // Road centre at car: shifts so car appears to move toward edges
+  const nearX = W / 2 - playerX * NEAR_W * 0.5;
+
+  // Road centre at horizon: nearX PLUS curve displacement
+  // computeHorizonShift returns ~±2 at diff=5; scale to pixel range
+  const hs = computeHorizonShift(roadPos);
+  const farX = nearX + hs * NEAR_W * 0.11;   // ±0–66% of half road-width
+
+  // ── Draw strips top → bottom (far → near) ─────────────────
+  for (let i = 0; i < NS; i++) {
+    const t  = i / NS;            // 0 = horizon, 1 = bottom
+    const t1 = (i + 1) / NS;
+    const y  = HRZ + (H - HRZ) * (t  * t );   // quadratic squish = perspective
+    const y1 = HRZ + (H - HRZ) * (t1 * t1);
+    const dy = y1 - y;
+    if (dy < 0.4) continue;
+
+    const roadW = FAR_W + (NEAR_W - FAR_W) * t;
+
+    // Road centre at this depth — lerp horizon→near
+    const cx = farX + (nearX - farX) * t;
+
+    // World-space stripe — same formula as the /4 version that gave correct
+    // direction, but roadPos scaled ×3 so stripes cycle 3× faster without
+    // the sub-pixel aliasing that caused the apparent reverse-motion illusion.
+    const stripeZ = roadPos * 3 + (1 - t) * 780;
+    const stripe  = Math.floor(stripeZ / 4) % 2 === 0;
+
+    // Grass — track-themed colour
+    gx.fillStyle = stripe ? grass0 : grass1;
+    gx.fillRect(0, y, W, dy);
+
+    // Road surface
+    gx.fillStyle = stripe ? '#1c1c1c' : '#252525';
+    gx.fillRect(cx - roadW / 2, y, roadW, dy);
+
+    // Rumble strips
+    const rw = Math.max(2, roadW * 0.055);
+    gx.fillStyle = stripe ? '#ffffff' : '#cc0000';
+    gx.fillRect(cx - roadW / 2,       y, rw, dy);
+    gx.fillRect(cx + roadW / 2 - rw,  y, rw, dy);
+
+    // Centre dashes
+    if (t > 0.22 && stripe) {
+      const dw = Math.max(1.5, roadW * 0.014);
+      gx.fillStyle = '#ffee00';
+      gx.fillRect(cx - dw / 2, y, dw, dy);
+    }
+
+    // Roadside poles every 20 strips
+    if (i % 20 === 0 && t > 0.06 && t < 0.88) {
+      const ph = dy * 7, pw = Math.max(2, roadW * 0.024);
+      const px1 = cx - roadW / 2 - pw * 4;
+      const px2 = cx + roadW / 2 + pw * 2;
+      gx.fillStyle = stripe ? '#777' : '#444';
+      gx.fillRect(px1, y - ph * 0.5, pw, ph);
+      gx.fillRect(px2, y - ph * 0.5, pw, ph);
+      gx.fillStyle = trackCol;
+      gx.fillRect(px1 - pw, y - ph * 0.5, pw * 3, pw * 0.9);
+      gx.fillRect(px2 - pw, y - ph * 0.5, pw * 3, pw * 0.9);
+    }
+  }
+
+  // ── Scenery (trees & buildings) ────────────────────────────
+  // Render far→near so near objects overdraw distant ones.
+  // Each object is at a fixed world-Z; compute its screen position
+  // from how far ahead it is relative to current roadPos.
+  const LOOK = 260, MOD = 4000;
+  // Sort once per frame would be expensive; use a simple far-to-near sweep:
+  // Iterate in reverse (high wz = far) is wrong since wz wraps. Instead render all
+  // objects sorted by descending distance (far first).
+  const rp = roadPos % MOD;
+  const visible = [];
+  scenery.forEach(obj => {
+    let dist = (obj.wz - rp + MOD) % MOD;
+    if (dist < 1 || dist > LOOK) return;
+    visible.push({ obj, dist });
+  });
+  visible.sort((a, b) => b.dist - a.dist);   // far first
+
+  visible.forEach(({ obj, dist }) => {
+    const t   = 1 - dist / LOOK;
+    const y   = HRZ + (H - HRZ) * (t * t);
+    const rw  = FAR_W + (NEAR_W - FAR_W) * t;
+    const cx  = farX + (nearX - farX) * t;
+    const sc  = t * 1.7;                      // scale: bigger = closer
+    const sw  = obj.w * sc;
+    const sh  = obj.h * sc;
+    const gap = 6 * sc;
+    const x   = obj.side < 0
+      ? cx - rw / 2 - gap - sw / 2
+      : cx + rw / 2 + gap + sw / 2;
+
+    if (obj.type === 'tree') {
+      const tw = Math.max(1, sw * 0.22);
+      gx.fillStyle = obj.snow ? '#555e66' : '#2e1608';
+      gx.fillRect(x - tw/2, y - sh*0.38, tw, sh*0.4);
+      gx.fillStyle = obj.col;
+      gx.beginPath(); gx.ellipse(x, y-sh*0.65, sw*0.52, sh*0.65, 0,0,Math.PI*2); gx.fill();
+      if (obj.snow) {
+        gx.fillStyle = 'rgba(220,232,248,0.7)';
+        gx.beginPath(); gx.ellipse(x-sw*0.05, y-sh*0.72, sw*0.38, sh*0.42, -0.2,0,Math.PI*2); gx.fill();
+      }
+    } else if (obj.type === 'pine') {
+      // Triangular pine tree (3 stacked triangles)
+      gx.fillStyle = obj.col;
+      const tw = Math.max(1, sw*0.12);
+      gx.fillStyle = '#2e1608';
+      gx.fillRect(x-tw/2, y-sh*0.25, tw, sh*0.26);
+      for(let k=0;k<3;k++){
+        const yw=y-sh*(0.2+k*0.28), hw=sw*(0.9-k*0.22);
+        gx.fillStyle=`hsl(${120+k*8},${45-k*5}%,${10+k*4}%)`;
+        gx.beginPath(); gx.moveTo(x,yw-sh*0.3); gx.lineTo(x-hw/2,yw); gx.lineTo(x+hw/2,yw); gx.closePath(); gx.fill();
+      }
+    } else if (obj.type === 'palm') {
+      // Palm tree: thin curved trunk + frond burst
+      gx.fillStyle = '#4a3010';
+      const tw = Math.max(1, sw*0.18);
+      gx.fillRect(x-tw/2, y-sh, tw, sh);  // trunk
+      gx.fillStyle = obj.col;
+      // 5 fronds radiating from top
+      for(let k=0;k<5;k++){
+        const angle = (k/5)*Math.PI*2 - Math.PI/2;
+        const fx=x+Math.cos(angle)*sw*0.8, fy=(y-sh)+Math.sin(angle)*sh*0.35;
+        gx.beginPath(); gx.moveTo(x,y-sh); gx.quadraticCurveTo(
+          x+Math.cos(angle)*sw*0.5, (y-sh)+Math.sin(angle)*sh*0.2, fx, fy);
+        gx.lineWidth=Math.max(1,sw*0.12); gx.strokeStyle=obj.col; gx.stroke();
+      }
+    } else {
+      // Building body
+      gx.fillStyle = obj.col;
+      gx.fillRect(x - sw/2, y - sh, sw, sh);
+      gx.fillStyle = 'rgba(255,255,255,0.07)';
+      gx.fillRect(x - sw/2, y - sh, sw, Math.max(1, sh*0.04));
+      // Windows / neon sign
+      if (sc > 0.22) {
+        const ww = Math.max(1, sw*0.18), wh = Math.max(1, sh*0.06);
+        const maxR = Math.min(5, Math.floor(sh / Math.max(4, sh*0.18)));
+        for (let r=0; r<maxR; r++) {
+          for (let c=0; c<2; c++) {
+            gx.fillStyle = obj.wlit || 'rgba(255,210,80,0.65)';
+            gx.fillRect(x+(c-0.9)*sw*0.38-ww/2, y-sh*0.85+r*sh*0.18, ww, wh);
+          }
+        }
+        if (obj.neon && sc > 0.35) {
+          // Neon sign bar across building face
+          gx.fillStyle = obj.wlit;
+          gx.fillRect(x-sw*0.4, y-sh*0.55, sw*0.8, Math.max(2,sh*0.06));
+          gx.shadowColor = obj.wlit; gx.shadowBlur = 8*sc;
+          gx.fillRect(x-sw*0.4, y-sh*0.55, sw*0.8, Math.max(2,sh*0.06));
+          gx.shadowBlur = 0;
+        }
+      }
+    }
+  });
+
+  return {};
+}
+
+// ══ CAR RENDERER (top-down, facing up) ════════════════════
+function renderCar(x, y, col, tilt, boosting, offRoad) {
+  gx.save();
+  gx.translate(x, y);
+  gx.rotate(tilt * 0.18);
+
+  const CW = 28, CH = 52;
+
+  // Shadow
+  gx.save(); gx.globalAlpha=0.4;
+  gx.fillStyle='#000';
+  gx.beginPath(); gx.ellipse(4, 6, CW*0.48, CH*0.36, 0, 0, Math.PI*2); gx.fill();
+  gx.restore();
+
+  // Boost flame (below = behind car)
+  if (boosting) {
+    const fl = gx.createRadialGradient(0, CH*0.55, 2, 0, CH*0.75, 20);
+    fl.addColorStop(0,'rgba(0,212,255,0.95)');
+    fl.addColorStop(0.35,'rgba(255,140,0,0.9)');
+    fl.addColorStop(1,'rgba(255,50,0,0)');
+    gx.fillStyle=fl;
+    gx.beginPath(); gx.ellipse(0, CH*0.7, 9+Math.random()*3, 20+Math.random()*6, 0, 0, Math.PI*2); gx.fill();
+    // Second flame layer
+    const fl2 = gx.createRadialGradient(0, CH*0.6, 1, 0, CH*0.85, 28);
+    fl2.addColorStop(0,'rgba(255,255,100,0.8)');
+    fl2.addColorStop(1,'rgba(255,80,0,0)');
+    gx.fillStyle=fl2;
+    gx.beginPath(); gx.ellipse(-3+Math.random()*6, CH*0.8, 5, 16, 0, 0, Math.PI*2); gx.fill();
+  }
+
+  // Body
+  gx.fillStyle = col;
+  gx.beginPath(); gx.roundRect(-CW/2, -CH/2, CW, CH, 7); gx.fill();
+
+  // Body shading
+  const shGrad = gx.createLinearGradient(-CW/2, 0, CW/2, 0);
+  shGrad.addColorStop(0,'rgba(0,0,0,0.25)');
+  shGrad.addColorStop(0.5,'rgba(255,255,255,0.08)');
+  shGrad.addColorStop(1,'rgba(0,0,0,0.2)');
+  gx.fillStyle=shGrad; gx.beginPath(); gx.roundRect(-CW/2,-CH/2,CW,CH,7); gx.fill();
+
+  // Cockpit / roof
+  gx.fillStyle='rgba(0,0,0,0.75)';
+  gx.beginPath(); gx.roundRect(-CW*0.3, -CH*0.17, CW*0.6, CH*0.34, 4); gx.fill();
+
+  // Front windshield (top = front)
+  gx.fillStyle='rgba(150,210,255,0.82)';
+  gx.beginPath(); gx.roundRect(-CW*0.26, -CH*0.43, CW*0.52, CH*0.2, 3); gx.fill();
+
+  // Rear windshield
+  gx.fillStyle='rgba(150,210,255,0.55)';
+  gx.beginPath(); gx.roundRect(-CW*0.23, CH*0.22, CW*0.46, CH*0.14, 3); gx.fill();
+
+  // Wheels (4 corners)
+  gx.fillStyle='#0d0d0d';
+  const wx=CW*0.5+3, wy=CH*0.31;
+  [[-wx,-wy],[-wx,wy],[wx,-wy],[wx,wy]].forEach(([dx,dy])=>{
+    gx.save(); gx.translate(dx,dy);
+    gx.beginPath(); gx.roundRect(-4,-7,8,14,2); gx.fill();
+    gx.fillStyle='#444'; gx.beginPath(); gx.roundRect(-2.5,-5,5,10,1); gx.fill();
+    gx.restore();
+  });
+
+  // Headlights (front)
+  gx.fillStyle = offRoad ? '#ff8800' : '#ffffbb';
+  gx.beginPath(); gx.roundRect(-CW*0.36,-CH/2-3, CW*0.3,5,2); gx.fill();
+  gx.beginPath(); gx.roundRect( CW*0.06,-CH/2-3, CW*0.3,5,2); gx.fill();
+  if (!offRoad) {
+    gx.fillStyle='rgba(255,255,180,0.15)';
+    gx.beginPath(); gx.ellipse(0,-CH/2-14,18,16,0,0,Math.PI*2); gx.fill();
+  }
+
+  // Tail lights (rear)
+  gx.fillStyle='#ff1100';
+  gx.beginPath(); gx.roundRect(-CW*0.36, CH/2-2, CW*0.3,5,2); gx.fill();
+  gx.beginPath(); gx.roundRect( CW*0.06, CH/2-2, CW*0.3,5,2); gx.fill();
+
+  gx.restore();
+}
+
+// ══ NAV / UI ════════════════════════════════════════════════
+function nav(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('s-'+name).classList.add('active');
+  if(name==='car') buildCars();
+  if(name==='track') buildTracks();
+}
+
+function carSVGThumb(car, w=90){
+  const c=car.col, h=Math.round(w*0.45);
+  return `<svg width="${w}" height="${h}" viewBox="0 0 110 50" xmlns="http://www.w3.org/2000/svg">
+    <path d="M8 36Q8 26 18 24L36 16Q48 10 62 10Q80 10 94 16L106 24Q111 26 111 33L111 40Q111 44 107 44L12 44Q8 44 8 40Z" fill="${c}"/>
+    <path d="M36 18L50 14Q61 11 70 14L88 20L80 28L38 28Z" fill="rgba(160,220,255,.75)"/>
+    <rect x="40" y="13" width="36" height="14" rx="3" fill="${c}" opacity=".75"/>
+    <rect x="10" y="40" width="93" height="5" rx="2" fill="#111"/>
+    <path d="M98 38L112 34L112 42L100 42Z" fill="#111"/>
+    <circle cx="30" cy="44" r="7" fill="#111"/><circle cx="30" cy="44" r="4.5" fill="#444"/><circle cx="30" cy="44" r="1.8" fill="${c}"/>
+    <circle cx="84" cy="44" r="7" fill="#111"/><circle cx="84" cy="44" r="4.5" fill="#444"/><circle cx="84" cy="44" r="1.8" fill="${c}"/>
+    <ellipse cx="107" cy="28" rx="3.5" ry="2.5" fill="#fffcaa" opacity=".9"/>
+    <circle cx="12" cy="36" r="2.5" fill="#ff4400" opacity=".65"/>
+  </svg>`;
+}
+
+function buildCars(){
+  const g=document.getElementById('carsGrid'); g.innerHTML='';
+  CARS.forEach(car=>{
+    const d=document.createElement('div'); d.className='car-card'+(S.car===car.id?' sel':'');
+    d.innerHTML=`<div>${carSVGThumb(car)}</div><div class="car-name">${car.name}</div><div class="car-orig">${car.orig}</div>`;
+    d.onclick=()=>{S.car=car.id;document.querySelectorAll('.car-card').forEach(c=>c.classList.remove('sel'));d.classList.add('sel');};
+    g.appendChild(d);
+  });
+}
+
+function buildTracks(){
+  const g=document.getElementById('tracksGrid'); g.innerHTML='';
+  const lb=getLB();
+  TRACKS.forEach(t=>{
+    const d=document.createElement('div'); d.className='track-card'+(S.track===t.id?' sel':'');
+    d.style.setProperty('--tc',t.col);
+    const best=(lb[t.id]||[])[0];
+    const dots=Array.from({length:5},(_,j)=>`<div class="dot${j<t.diff?' on':''}"></div>`).join('');
+    d.innerHTML=`<div class="t-num">TRACK ${t.id}</div><div class="t-name">${t.name}</div>
+      <div class="t-jp">${t.jp}</div><div class="t-lv" style="color:${t.col}">${t.lv}</div>
+      <div class="dots">${dots}</div>
+      <div class="t-best">🏆 ${best?fmtT(best.time):'--:--.--'}</div>`;
+    d.onclick=()=>{S.track=t.id;document.querySelectorAll('.track-card').forEach(c=>c.classList.remove('sel'));d.classList.add('sel');};
+    g.appendChild(d);
+  });
+}
+
+// ══ GAME START ═══════════════════════════════════════════════
+function startRace(){
+  const tr=TRACKS.find(t=>t.id===S.track);
+  resizeCanvas();
+  Object.assign(S,{
+    running:false,paused:false,elapsed:0,progress:0,
+    speed:0,targetSpeed:220,boosting:false,boostMs:0,
+    ok:0,no:0,boosts:0,nitro:0,qActive:false,
+    nextQ:6500+Math.random()*3500,
+    pool:buildPool(tr.diff),used:new Set(),
+    playerX:0,steerVel:0,roadPos:0,tilt:0,offRoad:false,
+  });
+  generateRoad(tr.diff, tr.scene);  // build road + theme-specific scenery
+  steerL=false; steerR=false;
+  document.getElementById('hTrack').textContent=tr.id;
+  document.getElementById('hSpd').textContent='0';
+  document.getElementById('hOk').textContent='0';
+  document.getElementById('pFill').style.width='0%';
+  document.getElementById('nFill').style.width='0%';
+  document.getElementById('pauseMenu').classList.remove('on');
+  document.getElementById('q-modal').classList.remove('on');
+  document.getElementById('offroadWarn').classList.remove('on');
+  document.getElementById('cdown').style.display='flex';
+  nav('game');
+  countdown();
+}
+
+function buildPool(diff){
+  let p=QS.filter(q=>q.d>=Math.max(1,diff-1)&&q.d<=diff+1);
+  if(p.length<6) p=QS.filter(q=>q.d<=diff+1);
+  return p;
+}
+
+function countdown(){
+  const el=document.getElementById('cnum'); let n=3;
+  (function tick(){
+    if(n>0){
+      el.textContent=n; el.style.color=n===1?'var(--green)':'var(--orange)';
+      el.style.animation='none';
+      requestAnimationFrame(()=>requestAnimationFrame(()=>el.style.animation='cpop .8s ease-out'));
+      n--; setTimeout(tick,900);
+    } else {
+      el.textContent='GO!'; el.style.color='var(--green)';
+      el.style.animation='none';
+      requestAnimationFrame(()=>requestAnimationFrame(()=>el.style.animation='cpop .5s ease-out'));
+      setTimeout(()=>{document.getElementById('cdown').style.display='none';go();},550);
+    }
+  })();
+}
+
+function go(){
+  sndEngine(); S.running=true; S.lastTs=performance.now();
+  requestAnimationFrame(loop);
+}
+
+// ══ MAIN LOOP ════════════════════════════════════════════════
+function loop(ts){
+  if(!S.running) return;
+  if(S.paused){S.rafId=requestAnimationFrame(loop);return;}
+
+  const dt=Math.min(ts-S.lastTs,80); S.lastTs=ts;
+  const tr=TRACKS.find(t=>t.id===S.track);
+  const car=CARS.find(c=>c.id===S.car);
+  const W=gc.width, H=gc.height;
+
+  if(!S.qActive) S.elapsed+=dt;
+
+  // Speed ramp
+  if(!S.qActive){
+    const top=S.boosting?370:S.offRoad?100:220;
+    S.speed+=(top-S.speed)*0.04;
+  } else {
+    S.speed*=0.92; // slow to stop during question
+  }
+
+  // Boost decay
+  if(S.boosting){
+    S.boostMs-=dt;
+    if(S.boostMs<=0){S.boosting=false;}
+  }
+
+  // Steering
+  if(!S.qActive){
+    const sf = 0.011 * (S.boosting ? 0.75 : 1);
+    if(steerL) S.steerVel -= sf;
+    if(steerR) S.steerVel += sf;
+    S.steerVel *= 0.87;
+
+    // ── Centrifugal drift: on a bend the car slides toward outside ──
+    // getSegCurve > 0 = right bend → outside is left → playerX drifts negative
+    const bendRate = getSegCurve(S.roadPos + 20);
+    S.steerVel -= bendRate * S.speed * 0.00008;   // force scales with speed
+
+    // ── Soft edge wall ──
+    if (Math.abs(S.playerX) > 0.88) S.steerVel -= S.playerX * 0.020;
+
+    S.playerX = Math.max(-1.35, Math.min(1.35, S.playerX + S.steerVel));
+    if (!steerL && !steerR) S.playerX *= 0.9985;  // gentle centre pull
+    S.tilt += (S.steerVel * 9 - S.tilt) * 0.18;
+  }
+
+  // Road advance
+  const roadSpeed = S.speed * 0.00012;
+  if(!S.qActive) S.roadPos += roadSpeed * dt;
+
+  // Off-road: |playerX| > 1.0 = both road edges exceeded
+  S.offRoad = Math.abs(S.playerX) > 1.02;
+  document.getElementById('offroadWarn').classList.toggle('on', S.offRoad);
+
+  // Progress
+  if(!S.qActive){
+    const spd = S.boosting ? 1.7 : S.offRoad ? 0.45 : 1.0;
+    S.progress = Math.min(100, S.progress + (dt/(tr.dur*1000))*100*spd);
+  }
+
+  // ── RENDER ──
+  gx.clearRect(0,0,W,H);
+  renderRoad(W, H, S.roadPos, S.playerX, tr);
+
+  // Car position: always centred horizontally on screen, fixed Y near bottom
+  const carX = W/2;
+  const carY = H * 0.76;
+  renderCar(carX, carY, car.col, S.tilt, S.boosting && !S.qActive, S.offRoad);
+
+  // ── HUD ──
+  document.getElementById('hTime').textContent=fmtT(S.elapsed);
+  document.getElementById('hSpd').textContent=S.qActive?'0':Math.round(Math.abs(S.speed));
+  document.getElementById('pFill').style.width=S.progress+'%';
+  document.getElementById('nFill').style.width=S.nitro+'%';
+
+  // Question trigger
+  if(!S.qActive && S.elapsed>=S.nextQ) showQ();
+
+  // Finish
+  if(S.progress>=100){finishRace();return;}
+
+  S.rafId=requestAnimationFrame(loop);
+}
+
+// ══ QUESTION ════════════════════════════════════════════════
+function showQ(){
+  let pool=S.pool.filter(q=>!S.used.has(q.id));
+  if(!pool.length){S.used.clear();pool=S.pool;}
+  const q=pool[Math.floor(Math.random()*pool.length)];
+  S.used.add(q.id); S.qActive=true;
+
+  const opts=[...q.ops].sort(()=>Math.random()-.5);
+  document.getElementById('qPat').textContent=q.pat;
+  document.getElementById('qText').innerHTML=q.q.replace(/___/g,'<span class="blank">___</span>');
+  document.getElementById('qFb').textContent='';document.getElementById('qFb').className='fb';
+
+  const g=document.getElementById('qOpts'); g.innerHTML='';
+  ['A','B','C','D'].forEach((k,i)=>{
+    const b=document.createElement('button'); b.className='opt';
+    b.innerHTML=`<span class="opt-key">${k}</span>${opts[i]}`;
+    b.onclick=()=>answer(opts[i],q.ok,b,g,q);
+    g.appendChild(b);
+  });
+
+  const bar=document.getElementById('qBar');
+  bar.style.transition='none'; bar.style.width='100%';
+  let ms=12000; clearInterval(S.qInt);
+  S.qInt=setInterval(()=>{
+    if(!S.qActive){clearInterval(S.qInt);return;}
+    ms-=80; bar.style.width=Math.max(0,ms/12000*100)+'%';
+    if(ms<=0){clearInterval(S.qInt);timeoutQ(q,g);}
+  },80);
+
+  document.getElementById('q-modal').classList.add('on');
+}
+
+function answer(chosen,ok,btn,g,q){
+  clearInterval(S.qInt);
+  g.querySelectorAll('.opt').forEach(b=>b.classList.add('off'));
+  const fb=document.getElementById('qFb');
+  if(chosen===ok){
+    btn.classList.add('ok'); fb.textContent='✅ 正解！ BOOST!'; fb.className='fb ok';
+    S.ok++; document.getElementById('hOk').textContent=S.ok;
+    sndOk(); doBoost(); setTimeout(closeQ,1100);
+  } else {
+    btn.classList.add('no');
+    g.querySelectorAll('.opt').forEach(b=>{if(b.textContent.includes(ok))b.classList.add('ok');});
+    fb.textContent='❌ まちがい！  正解: '+ok; fb.className='fb no';
+    S.no++; sndNo(); doSlow(); setTimeout(closeQ,1900);
+  }
+}
+
+function timeoutQ(q,g){
+  if(!S.qActive)return;
+  g.querySelectorAll('.opt').forEach(b=>{if(b.textContent.includes(q.ok))b.classList.add('ok');b.classList.add('off');});
+  const fb=document.getElementById('qFb');
+  fb.textContent='⏱ Time\'s up!  正解: '+q.ok; fb.className='fb no';
+  S.no++; sndNo(); doSlow(); setTimeout(closeQ,1900);
+}
+
+function closeQ(){
+  clearInterval(S.qInt);
+  document.getElementById('q-modal').classList.remove('on');
+  S.qActive=false;
+  S.nextQ=S.elapsed+7000+Math.random()*5000;
+}
+
+// ══ BOOST / SLOW ════════════════════════════════════════════
+function doBoost(){
+  S.boosting=true; S.boostMs=5000; S.boosts++;
+  S.nitro=Math.min(100,S.nitro+22);
+  flash('boostOv'); sndBoost();
+}
+function doSlow(){
+  S.speed=Math.max(40,S.speed*0.5);
+  S.steerVel+=( Math.random()-.5)*0.08; // slight random wobble
+  flash('wrongOv');
+}
+function flash(id){
+  const el=document.getElementById(id);
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  setTimeout(()=>el.classList.remove('flash'),550);
+}
+
+// ══ PAUSE ═══════════════════════════════════════════════════
+function togglePause(){
+  S.paused=!S.paused;
+  document.getElementById('pauseMenu').classList.toggle('on',S.paused);
+}
+function quitRace(){
+  if(confirm('レースを終了しますか？')){S.running=false;cancelAnimationFrame(S.rafId);nav('track');}
+}
+
+// ══ FINISH ══════════════════════════════════════════════════
+function finishRace(){
+  S.running=false;
+  const tr=TRACKS.find(t=>t.id===S.track), car=CARS.find(c=>c.id===S.car), t=S.elapsed;
+  const stars=t<=tr.dur*700?3:t<=tr.dur*950?2:1;
+  document.getElementById('finStars').textContent='⭐'.repeat(stars)+'✩'.repeat(3-stars);
+  document.getElementById('finTime').textContent=fmtT(t);
+  document.getElementById('sOk').textContent=S.ok;
+  document.getElementById('sNo').textContent=S.no;
+  document.getElementById('sBst').textContent=S.boosts;
+  const lb=getLB();
+  if(!lb[tr.id])lb[tr.id]=[];
+  lb[tr.id].push({time:t,name:car.name,stars});
+  lb[tr.id].sort((a,b)=>a.time-b.time); lb[tr.id]=lb[tr.id].slice(0,5);
+  saveLB(lb);
+  const entries=lb[tr.id], newIdx=entries.findIndex(e=>e.time===t&&e.name===car.name);
+  document.getElementById('finLb').innerHTML=
+    `<div class="lb-title">🏆 ${tr.name} — TOP 5</div>`+
+    entries.map((e,i)=>`<div class="lb-row${i===newIdx?' new':''}">
+      <span class="lb-r">${i===newIdx?'★':i+1}</span>
+      <span style="flex:1;font-size:.78rem;color:rgba(255,255,255,.5)">${e.name}</span>
+      <span class="lb-t">${fmtT(e.time)}</span>
+      <span style="margin-left:8px">${'⭐'.repeat(e.stars)}</span></div>`).join('');
+  nav('finish');
+}
+
+// ══ LEADERBOARD ═════════════════════════════════════════════
+function showLB(){
+  const lb=getLB(); let html='',any=false;
+  TRACKS.forEach(t=>{
+    if((lb[t.id]||[]).length){any=true;
+      html+=`<div style="margin-bottom:16px"><div style="color:${t.col};font-size:.75rem;font-weight:700;letter-spacing:.08em;margin-bottom:6px">TRACK ${t.id}: ${t.name} (${t.lv})</div>`;
+      lb[t.id].forEach((e,i)=>{ html+=`<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:.85rem">
+        <span style="color:rgba(255,255,255,.3);min-width:20px">${i+1}</span>
+        <span style="flex:1;color:rgba(255,255,255,.6)">${e.name}</span>
+        <span style="color:var(--blue);font-weight:700">${fmtT(e.time)}</span>
+        <span style="margin-left:8px">${'⭐'.repeat(e.stars)}</span></div>`; });
+      html+='</div>';}
+  });
+  if(!any) html='<div style="color:rgba(255,255,255,.35);text-align:center;padding:50px 20px">まだ記録がありません。</div>';
+  const ov=document.createElement('div'); ov.className='lb-overlay';
+  ov.innerHTML=`<div style="max-width:480px;width:100%"><div class="screen-title" style="margin-bottom:20px">🏆 LEADERBOARD</div>${html}<div style="margin-top:20px;text-align:center"><button class="btn" onclick="this.closest('.lb-overlay').remove()">← BACK</button></div></div>`;
+  document.body.appendChild(ov);
+}
+
+// ══ UTILS ═══════════════════════════════════════════════════
+function fmtT(ms){
+  const m=Math.floor(ms/60000),s=Math.floor(ms%60000/1000),c=Math.floor(ms%1000/10);
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(c).padStart(2,'0')}`;
+}
+function getLB(){try{return JSON.parse(localStorage.getItem('jpgp_lb')||'{}')}catch{return{}}}
+function saveLB(lb){try{localStorage.setItem('jpgp_lb',JSON.stringify(lb))}catch{}}
+
+// ══ KEYBOARD ════════════════════════════════════════════════
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A') steerL=true;
+  if(e.key==='ArrowRight'||e.key==='d'||e.key==='D') steerR=true;
+  if(document.querySelector('#s-game.active')){
+    if(e.key==='Escape'||e.key==='p'||e.key==='P') togglePause();
+    if(S.qActive&&!S.paused){
+      const map={a:0,b:1,c:2,d:3,'1':0,'2':1,'3':2,'4':3};
+      const i=map[e.key.toLowerCase()];
+      if(i!==undefined){const btns=[...document.querySelectorAll('.opt:not(.off)')];if(btns[i])btns[i].click();}
+    }
+  }
+});
+document.addEventListener('keyup',e=>{
+  if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A') steerL=false;
+  if(e.key==='ArrowRight'||e.key==='d'||e.key==='D') steerR=false;
+});
+
+// ══ INIT ════════════════════════════════════════════════════
+buildCars(); buildTracks();
+</script>
+</body>
+</html>
